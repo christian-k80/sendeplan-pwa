@@ -30,6 +30,12 @@ export function isChristmas(fileName) {
     return /^ZZW/i.test(base);
 }
 
+// "…\\33africa_Cpg Zagreb_[92026002892].mp3" -> "33africa_Cpg Zagreb"
+export function titleName(fileName) {
+    const base = fileName.trim().replace(/^"|"$/g, "").split(/[\\/]/).pop();
+    return base.replace(/[ _-]*\[\d{11}\](\.[A-Za-z0-9]{1,5})?$/, "");
+}
+
 export function parseTrackFile(text) {
     const tracks = [];
     const errors = [];
@@ -63,7 +69,7 @@ export function parseTrackFile(text) {
         }
 
         seen.add(id);
-        tracks.push({ id, durationMs, christmas: isChristmas(fileName) });
+        tracks.push({ id, durationMs, name: titleName(fileName), christmas: isChristmas(fileName) });
     });
 
     return { tracks, errors, duplicates };
@@ -104,7 +110,7 @@ export async function readTrackFiles(files, getDuration, onProgress = () => {}) 
         }
 
         seen.add(id);
-        tracks.push({ id, durationMs, christmas: isChristmas(file.name) });
+        tracks.push({ id, durationMs, name: titleName(file.name), christmas: isChristmas(file.name) });
     }
 
     return { tracks, errors, duplicates };
@@ -132,25 +138,42 @@ function shuffle(items) {
 // Rotation: Jeder Titel läuft einmal, bevor sich etwas wiederholt.
 // Beim Neumischen dürfen die zuletzt gespielten Titel (halber Pool)
 // nicht direkt wieder an den Anfang rutschen.
-function createRotation(tracks) {
+// "saved" ({ played, history } mit IDs) setzt den Stand der Vorwoche fort.
+function createRotation(tracks, saved) {
     const gap = Math.floor(tracks.length / 2);
-    const history = [];
-    let deck = [];
+    const byId = new Map(tracks.map(track => [track.id, track]));
+    const known = ids => (Array.isArray(ids) ? ids : []).filter(id => byId.has(id));
+    const history = known(saved?.history).slice(-tracks.length);
+    // IDs, die in der laufenden Runde schon dran waren.
+    let played = new Set(known(saved?.played));
 
-    return function next() {
+    // Mischt die offenen Titel; kürzlich gespielte kommen nicht nach vorn.
+    function arrange(pool) {
+        const recent = new Set(gap > 0 ? history.slice(-gap) : []);
+        const fresh = shuffle(pool.filter(track => !recent.has(track.id)));
+        const held = pool.filter(track => recent.has(track.id));
+        return [...fresh.slice(0, gap), ...shuffle([...fresh.slice(gap), ...held])];
+    }
+
+    // Neue Titel gelten als noch nicht gespielt.
+    let deck = arrange(tracks.filter(track => !played.has(track.id)));
+
+    function next() {
         if (deck.length === 0) {
-            const recent = new Set(gap > 0 ? history.slice(-gap) : []);
-            const fresh = shuffle(tracks.filter(track => !recent.has(track)));
-            const head = fresh.slice(0, gap);
-            const tail = shuffle([...fresh.slice(gap), ...recent]);
-            deck = [...head, ...tail];
+            played = new Set();
+            deck = arrange(tracks);
         }
 
         const track = deck.shift();
-        history.push(track);
+        played.add(track.id);
+        history.push(track.id);
         if (history.length > tracks.length) history.shift();
         return track;
-    };
+    }
+
+    // Ohne Titel dieser Gruppe bleibt der alte Stand erhalten.
+    next.state = () => tracks.length ? { played: [...played], history: [...history] } : saved;
+    return next;
 }
 
 const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
@@ -158,7 +181,7 @@ const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Sa
 // intervals: je Wochentag die Anzahl anderer Titel vor einem Weihnachtstitel.
 // 0 = nur Weihnachtstitel, null = keine Weihnachtstitel.
 // Beide Gruppen rotieren getrennt über die ganze Woche.
-function createSequence(tracks, intervals) {
+function createSequence(tracks, intervals, saved) {
     const christmas = tracks.filter(track => track.christmas);
     const others = tracks.filter(track => !track.christmas);
 
@@ -171,12 +194,12 @@ function createSequence(tracks, intervals) {
         }
     });
 
-    const nextChristmas = createRotation(christmas);
-    const nextOther = createRotation(others);
+    const nextChristmas = createRotation(christmas, saved?.christmas);
+    const nextOther = createRotation(others, saved?.others);
     // Andere Titel seit dem letzten Weihnachtstitel; läuft über Mitternacht weiter.
-    let count = 0;
+    let count = Number.isInteger(saved?.count) ? saved.count : 0;
 
-    return function next(dayIndex) {
+    function next(dayIndex) {
         const interval = intervals[dayIndex];
 
         if (interval === null || christmas.length === 0) {
@@ -189,7 +212,10 @@ function createSequence(tracks, intervals) {
         }
         count += 1;
         return nextOther();
-    };
+    }
+
+    next.state = () => ({ count, christmas: nextChristmas.state(), others: nextOther.state() });
+    return next;
 }
 
 // Montag (UTC) der Woche, in der das Datum "JJJJ-MM-TT" liegt.
@@ -211,22 +237,26 @@ export function buildFileName(date, extension) {
 
 // Erzeugt 7 Tagesdateien (1 = Montag ... 7 = Sonntag). Jeder Tag
 // beginnt um 00:00; aufgenommen wird jeder Titel, der vor 24:00 startet.
-export function generateWeek(tracks, { startDate, extension = "G324", christmasIntervals = Array(7).fill(5) }) {
+export function generateWeek(tracks, { startDate, extension = "G324", christmasIntervals = Array(7).fill(5), previousState }) {
     if (tracks.length === 0) throw new Error("Keine gültigen Titel vorhanden.");
 
     const monday = mondayOf(startDate);
-    const next = createSequence(tracks, christmasIntervals);
+    const next = createSequence(tracks, christmasIntervals, previousState);
 
-    return Array.from({ length: 7 }, (_, dayIndex) => {
+    const days = Array.from({ length: 7 }, (_, dayIndex) => {
         const date = new Date(monday.getTime() + dayIndex * DAY_MS);
         const lines = [];
+        const entries = [];
         let christmasCount = 0;
         let position = 0;
 
         while (position < DAY_MS) {
             const track = next(dayIndex);
             const minutes = Math.floor(position / 60000);
-            lines.push(`${dayIndex + 1};${pad(Math.floor(minutes / 60))};${pad(minutes % 60)};${track.id}`);
+            const hour = pad(Math.floor(minutes / 60));
+            const minute = pad(minutes % 60);
+            lines.push(`${dayIndex + 1};${hour};${minute};${track.id}`);
+            entries.push({ time: `${hour}:${minute}`, name: track.name, id: track.id, christmas: track.christmas });
             position += track.durationMs;
             if (track.christmas) christmasCount += 1;
         }
@@ -236,8 +266,13 @@ export function generateWeek(tracks, { startDate, extension = "G324", christmasI
             name: buildFileName(date, extension),
             christmasCount,
             lines,
+            entries,
             content: lines.join("\r\n") + "\r\n",
             overhangMs: position - DAY_MS
         };
     });
+
+    // Stand am Wochenende, damit die Folgewoche daran anschließen kann.
+    days.state = next.state();
+    return days;
 }

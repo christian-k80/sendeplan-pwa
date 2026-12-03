@@ -29,6 +29,14 @@ Dateinamen, die mit `ZZW` beginnen. Je Wochentag einstellbar:
 
 Beide Gruppen rotieren getrennt.
 
+## Anschluss an die Vorwoche
+Beim Herunterladen wird der Rotationsstand der Woche im Browser gespeichert
+(nur dieses Gerät und dieser Browser, max. 12 Wochen). Eine spätere Woche
+setzt dort fort. "Verlauf löschen" beginnt von vorn.
+
+## Updates
+Die App zeigt "Neue Version laden", sobald eine neue Fassung bereitliegt.
+
 ## Starten
 Die App braucht HTTPS oder localhost (nicht per Doppelklick öffnen):
 

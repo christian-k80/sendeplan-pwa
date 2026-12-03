@@ -19,6 +19,11 @@
             <button type="button" id="install" class="secondary" hidden>App installieren</button>
         </header>
 
+        <section class="card" id="update" role="status" hidden>
+            <p>Eine neue Version ist verfügbar. Beim Laden musst du die Titel erneut auswählen.</p>
+            <button type="button" id="update-button">Neue Version laden</button>
+        </section>
+
         <section class="card">
             <h2>1. Titelliste</h2>
             <p class="hint">MP3-Ordner (mit Unterordnern). Die Längen liest die App selbst.</p>
@@ -51,6 +56,8 @@
             </fieldset>
             <p class="hint">Weihnachtstitel beginnen mit ZZW. 5 = nach 5 anderen Titeln folgt ein Weihnachtstitel. 0 = nur Weihnachtstitel. Leer = keine Weihnachtstitel.</p>
             <p id="week-hint" class="hint"></p>
+            <p id="history-hint" class="hint"></p>
+            <button type="button" id="clear-history" class="small" hidden>Verlauf löschen</button>
             <button type="button" id="generate" disabled>Woche erzeugen</button>
             <p id="generate-status" aria-live="polite"></p>
         </section>
@@ -60,7 +67,7 @@
             <button type="button" id="download-all">Alle 7 als ZIP laden</button>
             <ul id="day-list" class="days"></ul>
             <h3 id="preview-title"></h3>
-            <pre id="preview" tabindex="0"></pre>
+            <ol id="preview" class="preview" tabindex="0"></ol>
         </section>
     </main>
     <script type="module" src="js/app.js"></script>

@@ -1,6 +1,7 @@
 import { parseTrackFile, readTrackFiles, generateWeek, mondayOf, buildFileName } from "./scheduler.js";
 import { createZip } from "./zip.js";
 import { mp3DurationMs } from "./mp3.js";
+import { previousWeek, saveWeek, hasHistory, clearHistory } from "./history.js";
 
 const $ = id => document.getElementById(id);
 
@@ -25,7 +26,7 @@ function resetOutput() {
     week = [];
     $("output").hidden = true;
     $("day-list").replaceChildren();
-    $("preview").textContent = "";
+    $("preview").replaceChildren();
 }
 
 function readSettings() {
@@ -59,6 +60,27 @@ function updateWeekHint() {
     $("week-hint").textContent =
         `Woche ${weekdayFormat.format(monday)} bis ${weekdayFormat.format(sunday)} · ` +
         `erste Datei: ${buildFileName(monday, extension)}`;
+    updateHistoryHint();
+}
+
+const isoDay = date => date.toISOString().slice(0, 10);
+
+function updateHistoryHint() {
+    const value = $("start-date").value;
+    const previous = value ? previousWeek(isoDay(mondayOf(value))) : null;
+    $("history-hint").textContent = previous
+        ? `Anschluss an die gespeicherte Woche ab ${weekdayFormat.format(new Date(previous.monday))}`
+        : "Keine Vorwoche gespeichert. Der Stand wird beim Herunterladen gemerkt.";
+    $("clear-history").hidden = !hasHistory();
+}
+
+// Erst ein Download macht die Woche zum Anschluss für die nächste.
+function remember() {
+    const saved = saveWeek(isoDay(week[0].date), week.state);
+    $("generate-status").textContent = saved
+        ? "Heruntergeladen. Stand für die Folgewoche gespeichert."
+        : "Heruntergeladen. Der Stand konnte in diesem Browser nicht gespeichert werden.";
+    updateHistoryHint();
 }
 
 async function readText(file) {
@@ -148,14 +170,33 @@ function download(name, blob) {
 
 function showPreview(day) {
     $("preview-title").textContent = `Vorschau: ${day.name}`;
-    $("preview").textContent = day.lines.join("\n");
+    $("preview").replaceChildren(...day.entries.map(entry => {
+        const row = document.createElement("li");
+        row.className = entry.christmas ? "track track--christmas" : "track";
+
+        const cell = (className, text) => {
+            const element = document.createElement("span");
+            element.className = className;
+            element.textContent = text;
+            return element;
+        };
+
+        const name = cell("track__name", entry.name || "(ohne Namen)");
+        // Zusätzlich zur Farbe ein Zeichen, damit es auch ohne Farbsehen auffällt.
+        if (entry.christmas) name.prepend(cell("track__badge", "🎄 "));
+
+        row.append(cell("track__time", entry.time), name, cell("track__id", entry.id));
+        return row;
+    }));
     $("preview").scrollTop = 0;
 }
 
 function generate() {
     $("generate-status").textContent = "";
     try {
-        week = generateWeek(tracks, readSettings());
+        const settings = readSettings();
+        const previous = previousWeek(isoDay(mondayOf(settings.startDate)));
+        week = generateWeek(tracks, { ...settings, previousState: previous?.state });
     } catch (error) {
         resetOutput();
         $("generate-status").textContent = error.message;
@@ -181,8 +222,10 @@ function generate() {
         save.type = "button";
         save.className = "small";
         save.textContent = "Laden";
-        save.addEventListener("click", () =>
-            download(day.name, new Blob([day.content], { type: "application/octet-stream" })));
+        save.addEventListener("click", () => {
+            download(day.name, new Blob([day.content], { type: "application/octet-stream" }));
+            remember();
+        });
 
         item.append(label, view, save);
         return item;
@@ -196,6 +239,7 @@ function generate() {
 function downloadAll() {
     if (!week.length) return;
     download(`Playlisten_${week[0].name.split(".")[0]}.zip`, createZip(week));
+    remember();
 }
 
 function setup() {
@@ -248,6 +292,13 @@ function setup() {
 
     $("generate").addEventListener("click", generate);
     $("download-all").addEventListener("click", downloadAll);
+    $("clear-history").addEventListener("click", () => {
+        if (!confirm("Gespeicherte Wochen löschen? Die Rotation beginnt dann von vorn.")) return;
+        clearHistory();
+        resetOutput();
+        $("generate-status").textContent = "Verlauf gelöscht.";
+        updateHistoryHint();
+    });
 
     let installEvent = null;
     window.addEventListener("beforeinstallprompt", event => {
@@ -261,9 +312,45 @@ function setup() {
         $("install").hidden = true;
     });
 
-    if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("sw.js")
-            .catch(error => console.warn("Service Worker nicht registriert:", error));
+    if ("serviceWorker" in navigator) setupUpdates();
+}
+
+// Eine neue Version wartet, bis auf "Neue Version laden" geklickt wird.
+async function setupUpdates() {
+    let requested = false;
+    let waiting = null;
+
+    const offer = worker => {
+        waiting = worker;
+        $("update").hidden = false;
+    };
+
+    $("update-button").addEventListener("click", () => {
+        requested = true;
+        $("update-button").disabled = true;
+        waiting?.postMessage("SKIP_WAITING");
+    });
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (requested) location.reload();
+    });
+
+    try {
+        const registration = await navigator.serviceWorker.register("sw.js");
+        // Ohne Controller ist es die Erstinstallation, kein Update.
+        const watch = worker => worker?.addEventListener("statechange", () => {
+            if (worker.state === "installed" && navigator.serviceWorker.controller) offer(worker);
+        });
+
+        if (registration.waiting && navigator.serviceWorker.controller) offer(registration.waiting);
+        watch(registration.installing);
+        registration.addEventListener("updatefound", () => watch(registration.installing));
+
+        // Auch ein lange offenes Fenster soll Updates bemerken.
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) registration.update().catch(() => {});
+        });
+    } catch (error) {
+        console.warn("Service Worker nicht registriert:", error);
     }
 }
 
