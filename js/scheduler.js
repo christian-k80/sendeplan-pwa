@@ -181,11 +181,13 @@ const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Sa
 // intervals: je Wochentag die Anzahl anderer Titel vor einem Weihnachtstitel.
 // 0 = nur Weihnachtstitel, null = keine Weihnachtstitel.
 // Beide Gruppen rotieren getrennt über die ganze Woche.
-function createSequence(tracks, intervals, saved) {
+function createSequence(tracks, intervals, saved, firstDay) {
     const christmas = tracks.filter(track => track.christmas);
     const others = tracks.filter(track => !track.christmas);
 
     intervals.forEach((interval, day) => {
+        if (day < firstDay) return;
+
         if (interval === 0 && christmas.length === 0) {
             throw new Error(`${WEEKDAYS[day]}: 0 bedeutet nur Weihnachtstitel, es sind aber keine geladen.`);
         }
@@ -218,6 +220,11 @@ function createSequence(tracks, intervals, saved) {
     return next;
 }
 
+// 0 = Montag ... 6 = Sonntag
+export function weekdayIndex(isoDate) {
+    return (new Date(`${isoDate}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
 // Montag (UTC) der Woche, in der das Datum "JJJJ-MM-TT" liegt.
 export function mondayOf(isoDate) {
     const date = new Date(`${isoDate}T00:00:00Z`);
@@ -235,15 +242,17 @@ export function buildFileName(date, extension) {
         "." + extension;
 }
 
-// Erzeugt 7 Tagesdateien (1 = Montag ... 7 = Sonntag). Jeder Tag
-// beginnt um 00:00; aufgenommen wird jeder Titel, der vor 24:00 startet.
+// Erzeugt Tagesdateien vom Startdatum bis Sonntag (1 = Montag ... 7 =
+// Sonntag). Jeder Tag beginnt um 00:00; aufgenommen wird jeder Titel, der vor 24:00 startet.
 export function generateWeek(tracks, { startDate, extension = "G324", christmasIntervals = Array(7).fill(5), previousState }) {
     if (tracks.length === 0) throw new Error("Keine gültigen Titel vorhanden.");
 
     const monday = mondayOf(startDate);
-    const next = createSequence(tracks, christmasIntervals, previousState);
+    const firstDay = weekdayIndex(startDate);
+    const next = createSequence(tracks, christmasIntervals, previousState, firstDay);
 
-    const days = Array.from({ length: 7 }, (_, dayIndex) => {
+    const days = Array.from({ length: 7 - firstDay }, (_, offset) => {
+        const dayIndex = firstDay + offset;
         const date = new Date(monday.getTime() + dayIndex * DAY_MS);
         const lines = [];
         const entries = [];

@@ -1,4 +1,4 @@
-import { parseTrackFile, readTrackFiles, generateWeek, mondayOf, buildFileName } from "./scheduler.js";
+import { parseTrackFile, readTrackFiles, generateWeek, mondayOf, weekdayIndex, buildFileName } from "./scheduler.js";
 import { createZip } from "./zip.js";
 import { mp3DurationMs } from "./mp3.js";
 import { previousWeek, saveWeek, hasHistory, clearHistory } from "./history.js";
@@ -35,7 +35,10 @@ function readSettings() {
 
     if (!startDate) throw new Error("Bitte ein Datum wählen.");
 
-    const christmasIntervals = [...document.querySelectorAll(".christmas-interval")].map(input => {
+    const firstDay = weekdayIndex(startDate);
+    const christmasIntervals = [...document.querySelectorAll(".christmas-interval")].map((input, day) => {
+        // Tage vor dem Startdatum werden nicht erzeugt.
+        if (day < firstDay) return null;
         const value = input.value.trim();
         if (value === "" && !input.validity.badInput) return null;
         if (!/^\d{1,3}$/.test(value)) {
@@ -56,10 +59,15 @@ function updateWeekHint() {
     }
     const monday = mondayOf(value);
     const sunday = new Date(monday.getTime() + 6 * 86400000);
+    const start = new Date(`${value}T00:00:00Z`);
+    const firstDay = weekdayIndex(value);
     const extension = $("extension").value.trim().toUpperCase();
     $("week-hint").textContent =
-        `Woche ${weekdayFormat.format(monday)} bis ${weekdayFormat.format(sunday)} · ` +
-        `erste Datei: ${buildFileName(monday, extension)}`;
+        `${weekdayFormat.format(start)} bis ${weekdayFormat.format(sunday)} (${firstDay === 6 ? "1 Playlist" : `${7 - firstDay} Playlisten`}) · ` +
+        `erste Datei: ${buildFileName(start, extension)}`;
+    document.querySelectorAll(".christmas-interval").forEach((input, day) => {
+        input.disabled = day < firstDay;
+    });
     updateHistoryHint();
 }
 
@@ -76,7 +84,7 @@ function updateHistoryHint() {
 
 // Erst ein Download macht die Woche zum Anschluss für die nächste.
 function remember() {
-    const saved = saveWeek(isoDay(week[0].date), week.state);
+    const saved = saveWeek(isoDay(mondayOf(isoDay(week[0].date))), week.state);
     $("generate-status").textContent = saved
         ? "Heruntergeladen. Stand für die Folgewoche gespeichert."
         : "Heruntergeladen. Der Stand konnte in diesem Browser nicht gespeichert werden.";
@@ -233,7 +241,7 @@ function generate() {
 
     $("output").hidden = false;
     showPreview(week[0]);
-    $("generate-status").textContent = "7 Playlisten erstellt. Erneutes Klicken mischt neu.";
+    $("generate-status").textContent = `${week.length === 1 ? "1 Playlist" : `${week.length} Playlisten`} erstellt. Erneutes Klicken mischt neu.`;
 }
 
 function downloadAll() {

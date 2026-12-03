@@ -1,6 +1,6 @@
 # Sendeplan-Generator (PWA)
 
-Erzeugt aus einer Titelliste sieben Tages-Playlisten (Montag bis Sonntag).
+Erzeugt aus einer Titelliste Tages-Playlisten vom Startdatum bis Sonntag.
 
 ## Eingabe
 **MP3-Ordner** (inkl. Unterordner): ID und ZZW aus dem Dateinamen, Länge aus
