@@ -27,14 +27,14 @@ function resetOutput() {
 
 function readSettings() {
     const startDate = $("start-date").value;
-    const prefix = $("prefix").value.trim().toUpperCase();
     const extension = $("extension").value.trim().toUpperCase();
+    const interval = $("christmas-interval").value.trim();
 
     if (!startDate) throw new Error("Bitte ein Datum wählen.");
-    if (!/^[A-Z]$/.test(prefix)) throw new Error("Der Präfix muss genau ein Buchstabe sein.");
+    if (!/^\d{1,3}$/.test(interval)) throw new Error("Weihnachtsabstand: ganze Zahl von 0 bis 999.");
     if (!/^[A-Z0-9]{1,5}$/.test(extension)) throw new Error("Endung: 1–5 Buchstaben oder Ziffern.");
 
-    return { startDate, prefix, extension };
+    return { startDate, extension, christmasInterval: Number(interval) };
 }
 
 function updateWeekHint() {
@@ -45,11 +45,10 @@ function updateWeekHint() {
     }
     const monday = mondayOf(value);
     const sunday = new Date(monday.getTime() + 6 * 86400000);
-    const prefix = $("prefix").value.trim().toUpperCase();
     const extension = $("extension").value.trim().toUpperCase();
     $("week-hint").textContent =
         `Woche ${weekdayFormat.format(monday)} bis ${weekdayFormat.format(sunday)} · ` +
-        `erste Datei: ${buildFileName(monday, prefix, extension)}`;
+        `erste Datei: ${buildFileName(monday, extension)}`;
 }
 
 async function readText(file) {
@@ -82,6 +81,8 @@ async function loadFile(file) {
     const totalMs = tracks.reduce((sum, track) => sum + track.durationMs, 0);
 
     let message = `${file.name}: ${tracks.length} Titel`;
+    const christmasTotal = tracks.filter(track => track.christmas).length;
+    if (christmasTotal) message += ` (davon ${christmasTotal} Weihnachtstitel)`;
     if (tracks.length) {
         message += `, zusammen ${formatDuration(totalMs)}, im Schnitt ${formatDuration(totalMs / tracks.length)}`;
     }
@@ -135,7 +136,8 @@ function generate() {
 
         const label = document.createElement("span");
         label.className = "day__label";
-        label.textContent = `${weekdayFormat.format(day.date)} · ${day.name} · ${day.lines.length} Titel`;
+        label.textContent = `${weekdayFormat.format(day.date)} · ${day.name} · ${day.lines.length} Titel` +
+            (day.christmasCount ? `, davon ${day.christmasCount} Weihnachten` : "");
 
         const view = document.createElement("button");
         view.type = "button";
@@ -195,7 +197,7 @@ function setup() {
         loadFile(event.dataTransfer?.files[0]);
     });
 
-    for (const id of ["start-date", "prefix", "extension"]) {
+    for (const id of ["start-date", "christmas-interval", "extension"]) {
         $(id).addEventListener("input", () => {
             // Alte Ausgabe passt nicht mehr zu den Einstellungen.
             resetOutput();

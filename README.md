@@ -9,13 +9,17 @@ Eine Zeile pro Titel: `Dateiname;Länge`
 - Länge: `mm:ss`, `hh:mm:ss` oder Sekunden, optional mit Nachkommastellen
 
 ## Ausgabe
-- Dateiname: `MJJMMDD.G324` (Buchstabe und Endung einstellbar)
+- Dateiname: `MJJMMDD.G324` (Endung einstellbar)
 - Zeile: `Wochentag;Stunde;Minute;ID`, 1 = Montag, Zeilenende CRLF
 - Jeder Tag beginnt um 00:00. Der letzte Titel startet vor 24:00 und darf überlaufen.
 
 ## Reihenfolge
 Zufällige Rotation: Alle Titel laufen einmal, bevor sich einer wiederholt.
 Zwischen zwei Einsätzen liegt mindestens etwa der halbe Titelpool.
+
+## Weihnachtstitel
+Dateinamen, die mit `ZZW` beginnen. Nach der eingestellten Anzahl anderer
+Titel folgt ein Weihnachtstitel (0 = keine). Beide Gruppen rotieren getrennt.
 
 ## Starten
 Die App braucht HTTPS oder localhost (nicht per Doppelklick öffnen):

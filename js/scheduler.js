@@ -24,6 +24,12 @@ export function extractId(fileName) {
     return match ? match[1] : null;
 }
 
+// Weihnachtstitel: Der Dateiname (ohne Pfad) beginnt mit "ZZW".
+export function isChristmas(fileName) {
+    const base = fileName.trim().replace(/^"|"$/g, "").split(/[\\/]/).pop();
+    return /^ZZW/i.test(base);
+}
+
 export function parseTrackFile(text) {
     const tracks = [];
     const errors = [];
@@ -44,7 +50,8 @@ export function parseTrackFile(text) {
         // Die Länge ist das letzte Feld; Semikolons im Titel stören so nicht.
         const length = fields.pop();
 
-        const id = extractId(fields.join(";"));
+        const fileName = fields.join(";");
+        const id = extractId(fileName);
         if (!id) return fail("keine [11-stellige ID] am Ende des Dateinamens");
 
         const durationMs = parseDuration(length);
@@ -56,7 +63,7 @@ export function parseTrackFile(text) {
         }
 
         seen.add(id);
-        tracks.push({ id, durationMs });
+        tracks.push({ id, durationMs, christmas: isChristmas(fileName) });
     });
 
     return { tracks, errors, duplicates };
@@ -105,6 +112,34 @@ function createRotation(tracks) {
     };
 }
 
+// Nach je "interval" anderen Titeln folgt ein Weihnachtstitel. Beide
+// Gruppen rotieren getrennt; der Zähler läuft über Mitternacht weiter.
+// interval = 0 lässt die Weihnachtstitel weg.
+function createSequence(tracks, interval) {
+    const christmas = tracks.filter(track => track.christmas);
+    const others = tracks.filter(track => !track.christmas);
+
+    if (christmas.length === 0) return createRotation(others);
+    if (interval === 0) {
+        if (others.length === 0) throw new Error("Nur Weihnachtstitel vorhanden: Abstand mindestens 1 wählen.");
+        return createRotation(others);
+    }
+    if (others.length === 0) return createRotation(christmas);
+
+    const nextChristmas = createRotation(christmas);
+    const nextOther = createRotation(others);
+    let count = 0;
+
+    return function next() {
+        if (count === interval) {
+            count = 0;
+            return nextChristmas();
+        }
+        count += 1;
+        return nextOther();
+    };
+}
+
 // Montag (UTC) der Woche, in der das Datum "JJJJ-MM-TT" liegt.
 export function mondayOf(isoDate) {
     const date = new Date(`${isoDate}T00:00:00Z`);
@@ -114,8 +149,8 @@ export function mondayOf(isoDate) {
 
 const pad = number => String(number).padStart(2, "0");
 
-export function buildFileName(date, prefix, extension) {
-    return prefix +
+export function buildFileName(date, extension) {
+    return "M" +
         pad(date.getUTCFullYear() % 100) +
         pad(date.getUTCMonth() + 1) +
         pad(date.getUTCDate()) +
@@ -124,15 +159,16 @@ export function buildFileName(date, prefix, extension) {
 
 // Erzeugt 7 Tagesdateien (1 = Montag ... 7 = Sonntag). Jeder Tag
 // beginnt um 00:00; aufgenommen wird jeder Titel, der vor 24:00 startet.
-export function generateWeek(tracks, { startDate, prefix = "M", extension = "G324" }) {
+export function generateWeek(tracks, { startDate, extension = "G324", christmasInterval = 5 }) {
     if (tracks.length === 0) throw new Error("Keine gültigen Titel vorhanden.");
 
     const monday = mondayOf(startDate);
-    const next = createRotation(tracks);
+    const next = createSequence(tracks, christmasInterval);
 
     return Array.from({ length: 7 }, (_, dayIndex) => {
         const date = new Date(monday.getTime() + dayIndex * DAY_MS);
         const lines = [];
+        let christmasCount = 0;
         let position = 0;
 
         while (position < DAY_MS) {
@@ -140,11 +176,13 @@ export function generateWeek(tracks, { startDate, prefix = "M", extension = "G32
             const minutes = Math.floor(position / 60000);
             lines.push(`${dayIndex + 1};${pad(Math.floor(minutes / 60))};${pad(minutes % 60)};${track.id}`);
             position += track.durationMs;
+            if (track.christmas) christmasCount += 1;
         }
 
         return {
             date,
-            name: buildFileName(date, prefix, extension),
+            name: buildFileName(date, extension),
+            christmasCount,
             lines,
             content: lines.join("\r\n") + "\r\n",
             overhangMs: position - DAY_MS

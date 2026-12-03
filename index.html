@@ -32,9 +32,10 @@
             <h2>2. Einstellungen</h2>
             <div class="settings">
                 <label>Tag in der Zielwoche <input type="date" id="start-date"></label>
-                <label>Buchstabe <input type="text" id="prefix" value="M" maxlength="1"></label>
+                <label>Titel zwischen Weihnachtstiteln <input type="number" id="christmas-interval" value="5" min="0" max="999" step="1" inputmode="numeric"></label>
                 <label>Endung <input type="text" id="extension" value="G324" maxlength="5"></label>
             </div>
+            <p class="hint">Weihnachtstitel (Dateiname beginnt mit ZZW) folgen nach dieser Anzahl anderer Titel. 0 = keine Weihnachtstitel.</p>
             <p id="week-hint" class="hint"></p>
             <button type="button" id="generate" disabled>Woche erzeugen</button>
             <p id="generate-status" aria-live="polite"></p>
