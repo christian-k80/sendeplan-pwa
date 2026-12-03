@@ -1,6 +1,6 @@
 // Offline-Cache. Bei jeder Änderung an der App die Version hochzählen.
 const CACHE_PREFIX = "sendeplan-";
-const CACHE = CACHE_PREFIX + "v1";
+const CACHE = CACHE_PREFIX + "v2";
 const ASSETS = [
     "./", "index.html", "style.css", "manifest.webmanifest",
     "js/app.js", "js/scheduler.js", "js/zip.js",
@@ -8,7 +8,7 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", event => {
-    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: "reload" })))));
 });
 
 self.addEventListener("activate", event => {

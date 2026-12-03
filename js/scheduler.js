@@ -16,10 +16,11 @@ export function parseDuration(value) {
     return ms > 0 && ms <= MAX_TRACK_MS ? ms : null;
 }
 
-// "C:\Musik\92026001286.wav" -> "92026001286"
+// "33africa_Cpg Zagreb_[92026002892].mp3" -> "92026002892"
+// Die ID steht in eckigen Klammern am Ende, direkt vor der Endung.
 export function extractId(fileName) {
-    const base = fileName.trim().replace(/^"|"$/g, "").split(/[\\/]/).pop();
-    const match = base.match(/^(\d{11})(\.[A-Za-z0-9]{1,5})?$/);
+    const match = fileName.trim().replace(/^"|"$/g, "")
+        .match(/\[(\d{11})\](\.[A-Za-z0-9]{1,5})?$/);
     return match ? match[1] : null;
 }
 
@@ -38,12 +39,15 @@ export function parseTrackFile(text) {
 
         const fail = reason => errors.push({ line: index + 1, text: line, reason });
 
-        if (fields.length !== 2) return fail("erwartet: Dateiname;Länge");
+        if (fields.length < 2) return fail("erwartet: Dateiname;Länge");
 
-        const id = extractId(fields[0]);
-        if (!id) return fail("Dateiname ist keine 11-stellige ID");
+        // Die Länge ist das letzte Feld; Semikolons im Titel stören so nicht.
+        const length = fields.pop();
 
-        const durationMs = parseDuration(fields[1]);
+        const id = extractId(fields.join(";"));
+        if (!id) return fail("keine [11-stellige ID] am Ende des Dateinamens");
+
+        const durationMs = parseDuration(length);
         if (!durationMs) return fail("Länge nicht lesbar");
 
         if (seen.has(id)) {

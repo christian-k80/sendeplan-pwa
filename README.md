@@ -4,7 +4,8 @@ Erzeugt aus einer Titelliste sieben Tages-Playlisten (Montag bis Sonntag).
 
 ## Eingabe
 Eine Zeile pro Titel: `Dateiname;Länge`
-- Dateiname: 11-stellige ID, mit oder ohne Endung/Pfad
+- Dateiname: 11-stellige ID in eckigen Klammern am Ende, z. B.
+  `33africa_Cpg Zagreb_[92026002892].mp3`
 - Länge: `mm:ss`, `hh:mm:ss` oder Sekunden, optional mit Nachkommastellen
 
 ## Ausgabe
