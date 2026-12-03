@@ -1,1 +1,26 @@
-# sendeplan-pwa
+# Sendeplan-Generator (PWA)
+
+Erzeugt aus einer Titelliste sieben Tages-Playlisten (Montag bis Sonntag).
+
+## Eingabe
+Eine Zeile pro Titel: `Dateiname;Länge`
+- Dateiname: 11-stellige ID, mit oder ohne Endung/Pfad
+- Länge: `mm:ss`, `hh:mm:ss` oder Sekunden, optional mit Nachkommastellen
+
+## Ausgabe
+- Dateiname: `MJJMMDD.G324` (Buchstabe und Endung einstellbar)
+- Zeile: `Wochentag;Stunde;Minute;ID`, 1 = Montag, Zeilenende CRLF
+- Jeder Tag beginnt um 00:00. Der letzte Titel startet vor 24:00 und darf überlaufen.
+
+## Reihenfolge
+Zufällige Rotation: Alle Titel laufen einmal, bevor sich einer wiederholt.
+Zwischen zwei Einsätzen liegt mindestens etwa der halbe Titelpool.
+
+## Starten
+Die App braucht HTTPS oder localhost (nicht per Doppelklick öffnen):
+
+    python -m http.server 8000
+
+Dann http://localhost:8000 aufrufen. Für den Betrieb z. B. in einen
+Unterordner auf GitHub Pages legen. Nach Änderungen die Cache-Version in
+`sw.js` hochzählen.

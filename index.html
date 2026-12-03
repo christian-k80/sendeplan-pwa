@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <meta name="theme-color" content="#0a0a0c">
+    <title>Sendeplan-Generator</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main>
+        <header>
+            <h1>Sendeplan-Generator</h1>
+            <p class="hint">Titelliste rein, 7 Tages-Playlisten raus. Alles bleibt auf diesem Gerät.</p>
+            <button type="button" id="install" class="secondary" hidden>App installieren</button>
+        </header>
+
+        <section class="card">
+            <h2>1. Titelliste</h2>
+            <p class="hint">TXT-Datei, eine Zeile pro Titel: <code>92026001286.mp3;03:25</code></p>
+            <button type="button" id="drop-zone" class="drop-zone">TXT-Datei hier ablegen oder klicken</button>
+            <input type="file" id="file-input" accept=".txt,text/plain" hidden>
+            <p id="file-status" aria-live="polite">Noch keine Datei geladen.</p>
+            <ul id="error-list" class="errors"></ul>
+        </section>
+
+        <section class="card">
+            <h2>2. Einstellungen</h2>
+            <div class="settings">
+                <label>Tag in der Zielwoche <input type="date" id="start-date"></label>
+                <label>Buchstabe <input type="text" id="prefix" value="M" maxlength="1"></label>
+                <label>Endung <input type="text" id="extension" value="G324" maxlength="5"></label>
+            </div>
+            <p id="week-hint" class="hint"></p>
+            <button type="button" id="generate" disabled>Woche erzeugen</button>
+            <p id="generate-status" aria-live="polite"></p>
+        </section>
+
+        <section class="card" id="output" hidden>
+            <h2>3. Playlisten</h2>
+            <button type="button" id="download-all">Alle 7 als ZIP laden</button>
+            <ul id="day-list" class="days"></ul>
+            <h3 id="preview-title"></h3>
+            <pre id="preview" tabindex="0"></pre>
+        </section>
+    </main>
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
