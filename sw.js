@@ -1,9 +1,9 @@
 // Offline-Cache. Bei jeder Änderung an der App die Version hochzählen.
 const CACHE_PREFIX = "sendeplan-";
-const CACHE = CACHE_PREFIX + "v3";
+const CACHE = CACHE_PREFIX + "v4";
 const ASSETS = [
     "./", "index.html", "style.css", "manifest.webmanifest",
-    "js/app.js", "js/scheduler.js", "js/zip.js",
+    "js/app.js", "js/scheduler.js", "js/zip.js", "js/mp3.js",
     "icons/icon-192.png", "icons/icon-512.png"
 ];
 

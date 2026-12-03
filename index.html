@@ -21,10 +21,13 @@
 
         <section class="card">
             <h2>1. Titelliste</h2>
-            <p class="hint">TXT-Datei, eine Zeile pro Titel: <code>33africa_Cpg Zagreb_[92026002892].mp3;03:25</code></p>
+            <p class="hint">MP3-Ordner (mit Unterordnern). Die Längen liest die App selbst.</p>
+            <button type="button" id="folder-button">MP3-Ordner wählen</button>
+            <input type="file" id="folder-input" webkitdirectory multiple hidden>
+            <p class="hint">Oder eine TXT-Datei, eine Zeile pro Titel: <code>33africa_Cpg Zagreb_[92026002892].mp3;03:25</code></p>
             <button type="button" id="drop-zone" class="drop-zone">TXT-Datei hier ablegen oder klicken</button>
             <input type="file" id="file-input" accept=".txt,text/plain" hidden>
-            <p id="file-status" aria-live="polite">Noch keine Datei geladen.</p>
+            <p id="file-status" aria-live="polite">Noch keine Titel geladen.</p>
             <ul id="error-list" class="errors"></ul>
         </section>
 

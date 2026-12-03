@@ -1,10 +1,13 @@
-import { parseTrackFile, generateWeek, mondayOf, buildFileName } from "./scheduler.js";
+import { parseTrackFile, readTrackFiles, generateWeek, mondayOf, buildFileName } from "./scheduler.js";
 import { createZip } from "./zip.js";
+import { mp3DurationMs } from "./mp3.js";
 
 const $ = id => document.getElementById(id);
 
 let tracks = [];
 let week = [];
+// Verhindert, dass ein langsames Einlesen eine neuere Auswahl überschreibt.
+let loadId = 0;
 
 const weekdayFormat = new Intl.DateTimeFormat("de-DE", {
     weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC"
@@ -60,34 +63,54 @@ async function readText(file) {
     return new TextDecoder(encoding).decode(buffer);
 }
 
-async function loadFile(file) {
-    if (!file) return;
+function startLoading() {
     resetOutput();
     tracks = [];
     $("generate").disabled = true;
     $("generate-status").textContent = "";
     $("error-list").replaceChildren();
+    return ++loadId;
+}
+
+async function loadFile(file) {
+    if (!file) return;
+    const id = startLoading();
 
     let result;
     try {
         result = parseTrackFile(await readText(file));
     } catch (error) {
         console.error(error);
-        $("file-status").textContent = "Die Datei konnte nicht gelesen werden.";
+        if (id === loadId) $("file-status").textContent = "Die Datei konnte nicht gelesen werden.";
         return;
     }
+    if (id === loadId) showTracks(file.name, result);
+}
 
+async function loadFolder(files) {
+    if (!files.length) return;
+    const id = startLoading();
+    const folder = files[0].webkitRelativePath.split("/")[0] || "Ordner";
+    $("file-status").textContent = "MP3-Dateien werden gelesen …";
+
+    const result = await readTrackFiles(files, mp3DurationMs, (done, total) => {
+        if (id === loadId) $("file-status").textContent = `MP3-Dateien werden gelesen … ${done} von ${total}`;
+    });
+    if (id === loadId) showTracks(folder, result);
+}
+
+function showTracks(sourceName, result) {
     tracks = result.tracks;
     const totalMs = tracks.reduce((sum, track) => sum + track.durationMs, 0);
 
-    let message = `${file.name}: ${tracks.length} Titel`;
+    let message = `${sourceName}: ${tracks.length} Titel`;
     const christmasTotal = tracks.filter(track => track.christmas).length;
     if (christmasTotal) message += ` (davon ${christmasTotal} Weihnachtstitel)`;
     if (tracks.length) {
         message += `, zusammen ${formatDuration(totalMs)}, im Schnitt ${formatDuration(totalMs / tracks.length)}`;
     }
     if (result.duplicates) message += ` · ${result.duplicates} Duplikat(e) ignoriert`;
-    if (result.errors.length) message += ` · ${result.errors.length} Zeile(n) übersprungen`;
+    if (result.errors.length) message += ` · ${result.errors.length} Eintrag/Einträge übersprungen`;
     if (tracks.length && totalMs < 86400000) {
         message += ". Hinweis: Der Pool füllt keine 24 Stunden, Titel wiederholen sich am selben Tag.";
     }
@@ -95,7 +118,9 @@ async function loadFile(file) {
 
     for (const error of result.errors.slice(0, 10)) {
         const item = document.createElement("li");
-        item.textContent = `Zeile ${error.line}: ${error.reason} („${error.text.slice(0, 80)}“)`;
+        item.textContent = error.line
+            ? `Zeile ${error.line}: ${error.reason} („${error.text.slice(0, 80)}“)`
+            : `${error.text}: ${error.reason}`;
         $("error-list").appendChild(item);
     }
 
@@ -179,6 +204,14 @@ function setup() {
 
     const zone = $("drop-zone");
     const input = $("file-input");
+
+    const folderInput = $("folder-input");
+    $("folder-button").addEventListener("click", () => folderInput.click());
+    folderInput.addEventListener("change", async () => {
+        const files = [...folderInput.files];
+        folderInput.value = "";
+        await loadFolder(files);
+    });
 
     zone.addEventListener("click", () => input.click());
     input.addEventListener("change", async () => {

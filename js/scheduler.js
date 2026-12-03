@@ -69,6 +69,47 @@ export function parseTrackFile(text) {
     return { tracks, errors, duplicates };
 }
 
+// Titelliste direkt aus MP3-Dateien; getDuration liefert Millisekunden.
+export async function readTrackFiles(files, getDuration, onProgress = () => {}) {
+    const mp3s = files.filter(file => /\.mp3$/i.test(file.name) && !file.name.startsWith("._"));
+    const tracks = [];
+    const errors = [];
+    const seen = new Set();
+    let duplicates = 0;
+
+    for (const [index, file] of mp3s.entries()) {
+        if (index % 25 === 0) onProgress(index, mp3s.length);
+
+        const fail = reason => errors.push({ text: file.webkitRelativePath || file.name, reason });
+        const id = extractId(file.name);
+
+        if (!id) {
+            fail("keine [11-stellige ID] am Ende des Dateinamens");
+            continue;
+        }
+        if (seen.has(id)) {
+            duplicates += 1;
+            continue;
+        }
+
+        let durationMs = null;
+        try {
+            durationMs = await getDuration(file);
+        } catch (error) {
+            console.warn(file.name, error);
+        }
+        if (!durationMs || durationMs > MAX_TRACK_MS) {
+            fail("Länge nicht lesbar");
+            continue;
+        }
+
+        seen.add(id);
+        tracks.push({ id, durationMs, christmas: isChristmas(file.name) });
+    }
+
+    return { tracks, errors, duplicates };
+}
+
 // Zufallszahl 0 <= n < max ohne Modulo-Verzerrung.
 function randomInt(max) {
     const limit = Math.floor(0x100000000 / max) * max;

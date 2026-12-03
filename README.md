@@ -3,6 +3,10 @@
 Erzeugt aus einer Titelliste sieben Tages-Playlisten (Montag bis Sonntag).
 
 ## Eingabe
+**MP3-Ordner** (inkl. Unterordner): ID und ZZW aus dem Dateinamen, Länge aus
+der Datei (ausgelegt auf MPEG-1 Layer III mit konstanter Bitrate).
+
+**Oder TXT-Datei:**
 Eine Zeile pro Titel: `Dateiname;Länge`
 - Dateiname: 11-stellige ID in eckigen Klammern am Ende, z. B.
   `33africa_Cpg Zagreb_[92026002892].mp3`
