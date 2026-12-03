@@ -153,26 +153,37 @@ function createRotation(tracks) {
     };
 }
 
-// Nach je "interval" anderen Titeln folgt ein Weihnachtstitel. Beide
-// Gruppen rotieren getrennt; der Zähler läuft über Mitternacht weiter.
-// interval = 0 lässt die Weihnachtstitel weg.
-function createSequence(tracks, interval) {
+const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+
+// intervals: je Wochentag die Anzahl anderer Titel vor einem Weihnachtstitel.
+// 0 = nur Weihnachtstitel, null = keine Weihnachtstitel.
+// Beide Gruppen rotieren getrennt über die ganze Woche.
+function createSequence(tracks, intervals) {
     const christmas = tracks.filter(track => track.christmas);
     const others = tracks.filter(track => !track.christmas);
 
-    if (christmas.length === 0) return createRotation(others);
-    if (interval === 0) {
-        if (others.length === 0) throw new Error("Nur Weihnachtstitel vorhanden: Abstand mindestens 1 wählen.");
-        return createRotation(others);
-    }
-    if (others.length === 0) return createRotation(christmas);
+    intervals.forEach((interval, day) => {
+        if (interval === 0 && christmas.length === 0) {
+            throw new Error(`${WEEKDAYS[day]}: 0 bedeutet nur Weihnachtstitel, es sind aber keine geladen.`);
+        }
+        if (interval === null && others.length === 0) {
+            throw new Error(`${WEEKDAYS[day]}: Nur Weihnachtstitel geladen, das Feld darf nicht leer sein.`);
+        }
+    });
 
     const nextChristmas = createRotation(christmas);
     const nextOther = createRotation(others);
+    // Andere Titel seit dem letzten Weihnachtstitel; läuft über Mitternacht weiter.
     let count = 0;
 
-    return function next() {
-        if (count === interval) {
+    return function next(dayIndex) {
+        const interval = intervals[dayIndex];
+
+        if (interval === null || christmas.length === 0) {
+            count = 0;
+            return nextOther();
+        }
+        if (others.length === 0 || count >= interval) {
             count = 0;
             return nextChristmas();
         }
@@ -200,11 +211,11 @@ export function buildFileName(date, extension) {
 
 // Erzeugt 7 Tagesdateien (1 = Montag ... 7 = Sonntag). Jeder Tag
 // beginnt um 00:00; aufgenommen wird jeder Titel, der vor 24:00 startet.
-export function generateWeek(tracks, { startDate, extension = "G324", christmasInterval = 5 }) {
+export function generateWeek(tracks, { startDate, extension = "G324", christmasIntervals = Array(7).fill(5) }) {
     if (tracks.length === 0) throw new Error("Keine gültigen Titel vorhanden.");
 
     const monday = mondayOf(startDate);
-    const next = createSequence(tracks, christmasInterval);
+    const next = createSequence(tracks, christmasIntervals);
 
     return Array.from({ length: 7 }, (_, dayIndex) => {
         const date = new Date(monday.getTime() + dayIndex * DAY_MS);
@@ -213,7 +224,7 @@ export function generateWeek(tracks, { startDate, extension = "G324", christmasI
         let position = 0;
 
         while (position < DAY_MS) {
-            const track = next();
+            const track = next(dayIndex);
             const minutes = Math.floor(position / 60000);
             lines.push(`${dayIndex + 1};${pad(Math.floor(minutes / 60))};${pad(minutes % 60)};${track.id}`);
             position += track.durationMs;

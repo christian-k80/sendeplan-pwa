@@ -22,8 +22,12 @@ Zufällige Rotation: Alle Titel laufen einmal, bevor sich einer wiederholt.
 Zwischen zwei Einsätzen liegt mindestens etwa der halbe Titelpool.
 
 ## Weihnachtstitel
-Dateinamen, die mit `ZZW` beginnen. Nach der eingestellten Anzahl anderer
-Titel folgt ein Weihnachtstitel (0 = keine). Beide Gruppen rotieren getrennt.
+Dateinamen, die mit `ZZW` beginnen. Je Wochentag einstellbar:
+- Zahl ab 1: nach so vielen anderen Titeln folgt ein Weihnachtstitel
+- 0: nur Weihnachtstitel
+- leer: keine Weihnachtstitel
+
+Beide Gruppen rotieren getrennt.
 
 ## Starten
 Die App braucht HTTPS oder localhost (nicht per Doppelklick öffnen):

@@ -35,10 +35,21 @@
             <h2>2. Einstellungen</h2>
             <div class="settings">
                 <label>Tag in der Zielwoche <input type="date" id="start-date"></label>
-                <label>Titel zwischen Weihnachtstiteln <input type="number" id="christmas-interval" value="5" min="0" max="999" step="1" inputmode="numeric"></label>
                 <label>Endung <input type="text" id="extension" value="G324" maxlength="5"></label>
             </div>
-            <p class="hint">Weihnachtstitel (Dateiname beginnt mit ZZW) folgen nach dieser Anzahl anderer Titel. 0 = keine Weihnachtstitel.</p>
+            <fieldset>
+                <legend>Titel zwischen Weihnachtstiteln</legend>
+                <div class="weekdays">
+                    <label>Mo <input type="number" class="christmas-interval" data-day="Montag" aria-label="Montag" value="5" min="0" max="999" step="1" inputmode="numeric" placeholder="–"></label>
+                    <label>Di <input type="number" class="christmas-interval" data-day="Dienstag" aria-label="Dienstag" value="5" min="0" max="999" step="1" inputmode="numeric" placeholder="–"></label>
+                    <label>Mi <input type="number" class="christmas-interval" data-day="Mittwoch" aria-label="Mittwoch" value="5" min="0" max="999" step="1" inputmode="numeric" placeholder="–"></label>
+                    <label>Do <input type="number" class="christmas-interval" data-day="Donnerstag" aria-label="Donnerstag" value="5" min="0" max="999" step="1" inputmode="numeric" placeholder="–"></label>
+                    <label>Fr <input type="number" class="christmas-interval" data-day="Freitag" aria-label="Freitag" value="5" min="0" max="999" step="1" inputmode="numeric" placeholder="–"></label>
+                    <label>Sa <input type="number" class="christmas-interval" data-day="Samstag" aria-label="Samstag" value="5" min="0" max="999" step="1" inputmode="numeric" placeholder="–"></label>
+                    <label>So <input type="number" class="christmas-interval" data-day="Sonntag" aria-label="Sonntag" value="5" min="0" max="999" step="1" inputmode="numeric" placeholder="–"></label>
+                </div>
+            </fieldset>
+            <p class="hint">Weihnachtstitel beginnen mit ZZW. 5 = nach 5 anderen Titeln folgt ein Weihnachtstitel. 0 = nur Weihnachtstitel. Leer = keine Weihnachtstitel.</p>
             <p id="week-hint" class="hint"></p>
             <button type="button" id="generate" disabled>Woche erzeugen</button>
             <p id="generate-status" aria-live="polite"></p>

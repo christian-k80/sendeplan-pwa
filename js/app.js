@@ -31,13 +31,20 @@ function resetOutput() {
 function readSettings() {
     const startDate = $("start-date").value;
     const extension = $("extension").value.trim().toUpperCase();
-    const interval = $("christmas-interval").value.trim();
 
     if (!startDate) throw new Error("Bitte ein Datum wählen.");
-    if (!/^\d{1,3}$/.test(interval)) throw new Error("Weihnachtsabstand: ganze Zahl von 0 bis 999.");
+
+    const christmasIntervals = [...document.querySelectorAll(".christmas-interval")].map(input => {
+        const value = input.value.trim();
+        if (value === "" && !input.validity.badInput) return null;
+        if (!/^\d{1,3}$/.test(value)) {
+            throw new Error(`${input.dataset.day}: ganze Zahl von 0 bis 999 oder leer lassen.`);
+        }
+        return Number(value);
+    });
     if (!/^[A-Z0-9]{1,5}$/.test(extension)) throw new Error("Endung: 1–5 Buchstaben oder Ziffern.");
 
-    return { startDate, extension, christmasInterval: Number(interval) };
+    return { startDate, extension, christmasIntervals };
 }
 
 function updateWeekHint() {
@@ -230,8 +237,8 @@ function setup() {
         loadFile(event.dataTransfer?.files[0]);
     });
 
-    for (const id of ["start-date", "christmas-interval", "extension"]) {
-        $(id).addEventListener("input", () => {
+    for (const field of [$("start-date"), $("extension"), ...document.querySelectorAll(".christmas-interval")]) {
+        field.addEventListener("input", () => {
             // Alte Ausgabe passt nicht mehr zu den Einstellungen.
             resetOutput();
             $("generate-status").textContent = "";

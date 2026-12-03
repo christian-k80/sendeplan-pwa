@@ -68,7 +68,11 @@ button.drop-zone {
 }
 button.drop-zone--active { border-color: #1ed760; background: rgba(30, 215, 96, 0.06); color: #f5f5f7; }
 
-.settings { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+.settings { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+.weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.weekdays input { padding: 12px 8px; text-align: center; }
 label { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; font-weight: 600; }
 input {
     font: inherit;
@@ -112,7 +116,6 @@ pre {
 }
 
 @media (max-width: 600px) {
-    .settings { grid-template-columns: 1fr 1fr; }
-    .settings label:first-child { grid-column: 1 / -1; }
+    .weekdays { grid-template-columns: repeat(4, 1fr); }
     .card { padding: 18px; }
 }
